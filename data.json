@@ -10,7 +10,7 @@
     "Hodnota se uloží pod jménem z \"nazev\" a pravidla se na ni pak odkazují.",
     "AUTOMATICKÉ ROZHODNUTÍ: místo \"dalsi\" lze dát \"pravidla\": [ ... ]. Projdou se odshora, první splněné určí další krok.",
     "  { \"podminka\": \"vsechny_do\", \"hodnoty\": [\"zkouska1\", \"zkouska2\"], \"mez\": 0.24, \"dalsi\": \"...\" } = všechny hodnoty jsou nejvýše 0,24 (včetně)",
-    "  { \"podminka\": \"v_rozmezi\", \"hodnoty\": [\"zkouska2\"], \"od\": 1.0, \"do\": 1.2, \"dalsi\": \"...\" } = hodnota je od 1,00 do 1,20 (obě meze včetně)",
+    "  { \"podminka\": \"v_rozmezi\", \"hodnoty\": [\"zkouska2\"], \"od\": 1.0, \"do\": 1.3, \"dalsi\": \"...\" } = hodnota je od 1,00 do 1,30 (obě meze včetně)",
     "  { \"podminka\": \"rozdil_nad\", \"hodnoty\": [\"zkouska1\", \"zkouska2\"], \"procent\": 10, \"vztazeno_k\": \"druha\", \"dalsi\": \"...\" } = rozdíl je větší než 10 %",
     "    (vztazeno_k: \"druha\" = z druhé uvedené (pozdější) hodnoty, \"prvni\" = z první, \"vyssi\" = z vyšší, \"nizsi\" = z nižší)",
     "  { \"podminka\": \"nad\", \"hodnoty\": [\"posledni_zkouska\"], \"mez\": 1.0, \"dalsi\": \"...\" } = všechny hodnoty jsou větší než mez",
@@ -27,7 +27,7 @@
     "PŘÍZNAKY: tlačítko ve \"vetve\" může mít \"nastavit\": [\"odber_krve\"] – aplikace si zapamatuje, kterou cestou se šlo.",
     "  Podmínka { \"podminka\": \"je_nastaveno\", \"priznak\": \"odber_krve\" } pak platí, když byl příznak nastaven.",
     "  Použité příznaky: odber_krve (jakýkoli odběr krve), odber_na_zadost (řidič o odběr požádal), lekarske_vysetreni (výzva hlídky k vyšetření),",
-    "  odmitnuti (řidič odmítl vyšetření), trestny_cin (odmítnutí při 1,00–1,20 ‰).",
+    "  odmitnuti (řidič odmítl vyšetření), trestny_cin (odmítnutí při 1,00–1,30 ‰).",
     "  Návykové látky: test_pozitivni (pozitivní DrugWipe), kokain (pozitivní i na kokain – šedá zkumavka navíc).",
     "  Tlačítko ve \"vetve\" může mít místo \"dalsi\" vlastní \"pravidla\"; pravidlo může mít i \"nastavit\".",
     "  Podmínka { \"podminka\": \"zadano\", \"hodnoty\": [\"posledni_zkouska\"] } platí, když bylo číslo zadáno (zkouška proběhla).",
@@ -78,7 +78,7 @@
           "pravidla": [
             { "podminka": "vsechny_do", "hodnoty": ["zkouska1", "zkouska2"], "mez": 0.24, "popis": "1. i 2. zkouška", "dalsi": "dotaz_poziti" },
             { "podminka": "rozdil_nad", "hodnoty": ["zkouska1", "zkouska2"], "procent": 10, "vztazeno_k": "druha", "popis": "Rozdíl 1. a 2. zkoušky (z hodnoty 2.)", "dalsi": "zkouska3" },
-            { "podminka": "v_rozmezi", "hodnoty": ["zkouska2"], "od": 1.0, "do": 1.2, "popis": "2. zkouška", "dalsi": "lekarske_vysetreni" },
+            { "podminka": "v_rozmezi", "hodnoty": ["zkouska2"], "od": 1.0, "do": 1.3, "popis": "2. zkouška", "dalsi": "lekarske_vysetreni" },
             { "podminka": "vzdy", "dalsi": "pouceni_odber" }
           ]
         },
@@ -90,7 +90,7 @@
           "vstup": { "nazev": "zkouska3", "popisek": "Výsledek 3. zkoušky", "jednotka": "‰", "take_jako": "posledni_zkouska" },
           "pravidla": [
             { "podminka": "rozdil_nad", "hodnoty": ["zkouska2", "zkouska3"], "procent": 10, "vztazeno_k": "druha", "popis": "Rozdíl 2. a 3. zkoušky (z hodnoty 3.)", "dalsi": "lekarske_vysetreni" },
-            { "podminka": "v_rozmezi", "hodnoty": ["zkouska3"], "od": 1.0, "do": 1.2, "popis": "3. zkouška", "dalsi": "lekarske_vysetreni" },
+            { "podminka": "v_rozmezi", "hodnoty": ["zkouska3"], "od": 1.0, "do": 1.3, "popis": "3. zkouška", "dalsi": "lekarske_vysetreni" },
             { "podminka": "vsechny_do", "hodnoty": ["zkouska3"], "mez": 0.24, "popis": "3. zkouška", "dalsi": "dotaz_poziti" },
             { "podminka": "vzdy", "dalsi": "pouceni_odber" }
           ]
@@ -182,8 +182,8 @@
         },
         "lekarske_vysetreni": {
           "nazev": "Výzva k odbornému lékařskému vyšetření",
-          "text": "Řidič odmítl dechovou zkoušku, nebo je rozdíl 2. a 3. zkoušky větší než 10 %, nebo je poslední hodnota v rozmezí 1,00–1,20 ‰ (hranice přestupku a trestného činu). Vyzvat řidiče k odbornému lékařskému vyšetření spojenému s odběrem krve.",
-          "pozor": "Při výsledku 1,00–1,20 ‰ nejde při odmítnutí o přestupek odmítnutí, ale o TRESTNÝ ČIN – aplikace to pozná sama.",
+          "text": "Řidič odmítl dechovou zkoušku, nebo je rozdíl 2. a 3. zkoušky větší než 10 %, nebo je poslední hodnota v rozmezí 1,00–1,30 ‰ (hranice přestupku a trestného činu). Vyzvat řidiče k odbornému lékařskému vyšetření spojenému s odběrem krve.",
+          "pozor": "Při výsledku 1,00–1,30 ‰ nejde při odmítnutí o přestupek odmítnutí, ale o TRESTNÝ ČIN – aplikace to pozná sama.",
           "pravniOdkaz": "§ 5 odst. 1 písm. f) zákona č. 361/2000 Sb. ve spojení s § 20–22 zákona č. 65/2017 Sb., o ochraně zdraví před škodlivými účinky návykových látek. [OVĚŘIT]",
           "vetve": [
             { "popis": "Řidič souhlasí", "dalsi": "lekarske_provedeni", "nastavit": ["odber_krve", "lekarske_vysetreni"] },
@@ -191,7 +191,7 @@
               "popis": "Řidič odmítá",
               "jednotka": "‰",
               "pravidla": [
-                { "podminka": "v_rozmezi", "hodnoty": ["posledni_zkouska"], "od": 1.0, "do": 1.2, "popis": "Poslední zkouška", "dalsi": "foto_tisk", "nastavit": ["trestny_cin"] },
+                { "podminka": "v_rozmezi", "hodnoty": ["posledni_zkouska"], "od": 1.0, "do": 1.3, "popis": "Poslední zkouška", "dalsi": "foto_tisk", "nastavit": ["trestny_cin"] },
                 { "podminka": "vzdy", "dalsi": "pouceni_odmitnuti", "nastavit": ["odmitnuti"] }
               ]
             }
@@ -217,7 +217,7 @@
           "pravniOdkaz": "§ 118a a § 118b z.č. 361/2000 Sb.",
           "pravidla": [
             { "podminka": "je_nastaveno", "priznak": "odmitnuti", "popis": "Řidič odmítl vyšetření", "dalsi": "etr_odmitnuti" },
-            { "podminka": "je_nastaveno", "priznak": "trestny_cin", "popis": "Odmítnutí při 1,00–1,20 ‰ – TRESTNÝ ČIN", "dalsi": "etr_trestny_cin" },
+            { "podminka": "je_nastaveno", "priznak": "trestny_cin", "popis": "Odmítnutí při 1,00–1,30 ‰ – TRESTNÝ ČIN", "dalsi": "etr_trestny_cin" },
             { "podminka": "nad", "hodnoty": ["posledni_zkouska"], "mez": 1.0, "popis": "Hranice trestného činu – poslední zkouška", "dalsi": "etr_trestny_cin" },
             { "podminka": "vzdy", "dalsi": "etr_prestupek" }
           ],
