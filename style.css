@@ -318,3 +318,16 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 .prestupek-radek .stitek { min-width: 9.5rem; }
 .prestupek-prikaz { color: var(--uspech); font-weight: 700; font-size: 1.1rem; }
 .prestupek-nelze { color: var(--nebezpeci); font-weight: 700; }
+.znacky { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.8rem; }
+.znacka { margin: 0; width: 6.2rem; text-align: center; }
+.znacka img {
+  display: block;
+  width: 5rem;
+  height: 5rem;
+  object-fit: contain;
+  margin: 0 auto 0.2rem;
+  background: #fff;          /* značky jsou kreslené na bílém – i v tmavém režimu */
+  border-radius: 0.5rem;
+  padding: 0.25rem;
+}
+.znacka figcaption { font-size: 0.7rem; line-height: 1.2; color: var(--text-tlumeny); }

@@ -367,6 +367,20 @@ function kartaPrestupku(p) {
   const zakonSazby = ' ' + (s.zakon || 'zák. č. 361/2000 Sb.');
   const karta = prvek('div', 'prestupek');
   karta.append(prvek('h2', '', p.nazev));
+  // Dopravní značky (obrázky ve složce znacky/, např. "B 24a" → znacky/B24a.png)
+  if (p.znacky && p.znacky.length) {
+    const rada = prvek('div', 'znacky');
+    for (const kod of p.znacky) {
+      const z = prvek('figure', 'znacka');
+      const img = document.createElement('img');
+      img.src = 'znacky/' + kod.replace(/\s+/g, '') + '.png';
+      img.alt = kod;
+      img.loading = 'lazy';
+      z.append(img, prvek('figcaption', '', kod + ' ' + (prestupky.znacky?.[kod] || '')));
+      rada.append(z);
+    }
+    karta.append(rada);
+  }
   karta.append(prvek('p', '', p.popis));
 
   function radek(stitek, hodnota, trida) {
@@ -375,6 +389,9 @@ function kartaPrestupku(p) {
     karta.append(r);
   }
   radek('Porušení:', p.porusene + (p.porusene.startsWith('§') ? zakonPorusene : ''));
+  if (p.znacky && p.znacky.length && p.porusene.includes('§ 4 písm. c)')) {
+    radek('Dopravní značka:', p.znacky.join(', ') + ' (vyhl. č. 294/2015 Sb.)');
+  }
   radek('Kvalifikace:', (s.kvalifikace || '?') + zakonSazby);
   if (s.prikaz) radek('Příkaz na místě:', s.prikaz, 'prestupek-prikaz');
   else radek('Příkaz na místě:', 'NELZE – oznámit správnímu orgánu', 'prestupek-nelze');
