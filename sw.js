@@ -1,7 +1,7 @@
 // Service worker = malý pomocník, který uloží soubory aplikace do telefonu,
 // aby fungovala i bez internetu.
 // Po KAŽDÉ úpravě souborů zvyšte číslo verze (v1 -> v2 -> v3 ...).
-const VERZE = 'kontrola-v22';
+const VERZE = 'kontrola-v23';
 
 const SOUBORY = [
   './',
@@ -69,7 +69,7 @@ self.addEventListener('install', (udalost) => {
 self.addEventListener('activate', (udalost) => {
   udalost.waitUntil(
     caches.keys().then((klice) =>
-      Promise.all(klice.filter((k) => k !== VERZE).map((k) => caches.delete(k))))
+      Promise.all(klice.filter((k) => k.startsWith('kontrola-') && k !== VERZE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

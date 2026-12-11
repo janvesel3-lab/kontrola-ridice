@@ -12,7 +12,7 @@
     "  Bez pole \"zakon\" se automaticky doplní \"zák. č. 361/2000 Sb.\".",
     "Nový přestupek přidáte zkopírováním jednoho řádku { ... }, (nezapomeňte čárku mezi řádky)."
   ],
-  "verze_zakona": "Zákon č. 361/2000 Sb. (znění od 1. 1. 2026) , zákon č. 30/2024 Sb. o pojištění odpovědnosti z provozu vozidla (znění od 1. 7. 2025) a zákon č. 65/2017 Sb. o ochraně zdraví před škodlivými účinky návykových látek – „tabákový zákon“ (znění od 1. 7. 2025)",
+  "verze_zakona": "Zákon č. 361/2000 Sb. (znění od 1. 1. 2026), zákon č. 30/2024 Sb. o pojištění odpovědnosti z provozu vozidla (znění od 1. 7. 2025) a zákon č. 65/2017 Sb. o ochraně zdraví před škodlivými účinky návykových látek – „tabákový zákon“ (znění od 1. 7. 2025)",
   "sazby": {
     "a1": { "kvalifikace": "§ 125c odst. 1 písm. a) bod 1", "pokuta": "4 000 – 10 000 Kč", "prikaz": null, "zakaz": "6 – 18 měsíců" },
     "a2": { "kvalifikace": "§ 125c odst. 1 písm. a) bod 2", "pokuta": "4 000 – 10 000 Kč", "prikaz": null, "zakaz": "6 – 18 měsíců" },

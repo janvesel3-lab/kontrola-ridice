@@ -288,15 +288,17 @@ async function nactiPrestupky() {
 
 // Vrátí přestupky seřazené podle toho, kolik hledaných slov obsahují.
 function hledejPrestupky(text) {
-  const hledana = bezDiakritiky(text).split(/[^a-z0-9]+/).filter(Boolean).map(zakladSlova);
-  if (!hledana.length) return [];
+  const cela = bezDiakritiky(text).split(/[^a-z0-9]+/).filter(Boolean);
+  if (!cela.length) return [];
   const vysledky = [];
   for (const p of prestupky.prestupky) {
     let shod = 0, body = 0;
-    for (const h of hledana) {
+    for (const w of cela) {
+      const h = zakladSlova(w);
       if (p._slova.some(s => s.startsWith(h))) {
         shod++;
         body += p._nazev.some(s => s.startsWith(h)) ? 3 : 1;
+        if (p._slova.includes(w)) body += 2;  // přesně stejné slovo = lepší shoda
       }
     }
     if (shod) vysledky.push({ p, shod, body });
