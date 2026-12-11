@@ -1,7 +1,7 @@
 // Service worker = malý pomocník, který uloží soubory aplikace do telefonu,
 // aby fungovala i bez internetu.
 // Po KAŽDÉ úpravě souborů zvyšte číslo verze (v1 -> v2 -> v3 ...).
-const VERZE = 'kontrola-v24';
+const VERZE = 'kontrola-v25';
 
 const SOUBORY = [
   './',
