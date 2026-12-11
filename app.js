@@ -255,8 +255,134 @@ function vykresli() {
   obsah.style.paddingBottom = '';
   document.querySelector('.spodni')?.remove();
   window.scrollTo(0, 0);
-  if (stav) vykresliKontrolu();
+  if (vyhledavac) vykresliVyhledavac();
+  else if (stav) vykresliKontrolu();
   else vykresliUvod();
+}
+
+// ---------- Vyhledávač přestupků (data v prestupky.json) ----------
+
+let prestupky = null;     // obsah souboru prestupky.json (načte se až při prvním otevření)
+let vyhledavac = false;   // je otevřená obrazovka vyhledávače?
+let hledanyText = '';
+
+// "Chodec Bez" → "chodec bez" (malá písmena, bez háčků a čárek)
+function bezDiakritiky(t) {
+  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+// Zkrácený základ slova, aby se našlo i jiné tvarování: "prvků" najde "prvky", "chodce" najde "chodec".
+function zakladSlova(s) {
+  return s.length <= 4 ? s : s.slice(0, Math.max(4, s.length - 2));
+}
+
+async function nactiPrestupky() {
+  const odpoved = await fetch('prestupky.json');
+  const d = await odpoved.json();
+  for (const p of d.prestupky) {
+    p._nazev = bezDiakritiky(p.nazev).split(/[^a-z0-9]+/).filter(Boolean);
+    p._slova = bezDiakritiky([p.nazev, p.klic, p.popis, p.porusene].join(' ')).split(/[^a-z0-9]+/).filter(Boolean);
+  }
+  prestupky = d;
+}
+
+// Vrátí přestupky seřazené podle toho, kolik hledaných slov obsahují.
+function hledejPrestupky(text) {
+  const hledana = bezDiakritiky(text).split(/[^a-z0-9]+/).filter(Boolean).map(zakladSlova);
+  if (!hledana.length) return [];
+  const vysledky = [];
+  for (const p of prestupky.prestupky) {
+    let shod = 0, body = 0;
+    for (const h of hledana) {
+      if (p._slova.some(s => s.startsWith(h))) {
+        shod++;
+        body += p._nazev.some(s => s.startsWith(h)) ? 3 : 1;
+      }
+    }
+    if (shod) vysledky.push({ p, shod, body });
+  }
+  if (!vysledky.length) return [];
+  // Zobrazí jen přestupky, které obsahují nejvíc hledaných slov (ostatní by byly „šum“).
+  const nejvic = Math.max(...vysledky.map(v => v.shod));
+  return vysledky.filter(v => v.shod === nejvic).sort((a, b) => b.body - a.body).map(v => v.p);
+}
+
+function otevriVyhledavac() {
+  vyhledavac = true;
+  vykresli();
+}
+
+function vykresliVyhledavac() {
+  nadpis.textContent = 'Vyhledat přestupek';
+  tlacitkoDomu.hidden = false;
+  if (!prestupky) {
+    obsah.append(prvek('p', 'info', 'Načítám…'));
+    nactiPrestupky().then(() => { if (vyhledavac) vykresli(); }).catch(() => {
+      obsah.replaceChildren(prvek('p', 'pozor',
+        'Nepodařilo se načíst soubor prestupky.json. Zkontrolujte, že v něm není chyba (např. chybějící nebo přebývající čárka).'));
+    });
+    return;
+  }
+  const pole = document.createElement('input');
+  pole.type = 'search';
+  pole.className = 'hledat-pole';
+  pole.id = 'hledat-pole';
+  pole.placeholder = 'Např. chodec bez reflexních prvků';
+  pole.autocomplete = 'off';
+  pole.value = hledanyText;
+  const vysledky = prvek('div', 'vysledky');
+  pole.addEventListener('input', () => {
+    hledanyText = pole.value;
+    vykresliVysledky(vysledky);
+  });
+  obsah.append(pole, vysledky);
+  vykresliVysledky(vysledky);
+  pole.focus();
+}
+
+function vykresliVysledky(misto) {
+  misto.replaceChildren();
+  if (!hledanyText.trim()) {
+    misto.append(prvek('p', 'info',
+      'Napište, co se stalo – např. „chodec bez“, „pás“, „telefon“, „parkování přechod“, „rychlost 30“.'));
+    misto.append(prvek('p', 'info', 'Zdroj: ' + prestupky.verze_zakona + '. Údaje vždy ověřte.'));
+    return;
+  }
+  const nalezene = hledejPrestupky(hledanyText);
+  if (!nalezene.length) {
+    misto.append(prvek('p', 'info', 'Nic nenalezeno. Zkuste jiné nebo kratší slovo.'));
+    return;
+  }
+  misto.append(prvek('p', 'info', 'Nalezeno: ' + nalezene.length));
+  for (const p of nalezene) misto.append(kartaPrestupku(p));
+  misto.append(prvek('p', 'pravni',
+    'Způsobil-li přestupek dopravní nehodu, horní hranice pokuty ve správním řízení se zdvojnásobuje (§ 125c odst. 8). ' +
+    'Přestupek, za který se ukládá zákaz činnosti, nelze projednat příkazem na místě (§ 125e odst. 2).'));
+}
+
+function kartaPrestupku(p) {
+  const s = prestupky.sazby[p.sazba] || {};
+  // Bez pole "zakon" jde o zákon o silničním provozu.
+  const zakonPorusene = ' ' + (p.zakon || 'zák. č. 361/2000 Sb.');
+  const zakonSazby = ' ' + (s.zakon || 'zák. č. 361/2000 Sb.');
+  const karta = prvek('div', 'prestupek');
+  karta.append(prvek('h2', '', p.nazev));
+  karta.append(prvek('p', '', p.popis));
+
+  function radek(stitek, hodnota, trida) {
+    const r = prvek('div', 'prestupek-radek ' + (trida || ''));
+    r.append(prvek('span', 'stitek', stitek), prvek('span', '', hodnota));
+    karta.append(r);
+  }
+  radek('Porušení:', p.porusene + (p.porusene.startsWith('§') ? zakonPorusene : ''));
+  radek('Kvalifikace:', (s.kvalifikace || '?') + zakonSazby);
+  if (s.prikaz) radek('Příkaz na místě:', s.prikaz, 'prestupek-prikaz');
+  else radek('Příkaz na místě:', 'NELZE – oznámit správnímu orgánu', 'prestupek-nelze');
+  radek('Správní řízení:', s.pokuta || '?');
+  if (s.zakaz) radek('Zákaz činnosti:', s.zakaz);
+  if (s.domluva) radek('Domluva:', 'lze vyřešit domluvou (§ 125e odst. 2)');
+  if (p.poznamka) karta.append(prvek('p', 'pozor', p.poznamka));
+  return karta;
 }
 
 function vykresliUvod() {
@@ -268,6 +394,10 @@ function vykresliUvod() {
     b.append(prvek('span', '', s.nazev), prvek('small', '', s.popis || ''));
     obsah.append(b);
   }
+  const h = tlacitko('', 'scenar tlacitko-vedlejsi', otevriVyhledavac);
+  h.append(prvek('span', '', '🔍 Vyhledat přestupek'),
+    prvek('small', '', 'Porušené ustanovení, kvalifikace a pokuta příkazem na místě'));
+  obsah.append(h);
 }
 
 function zacniScenar(id) {
@@ -511,7 +641,10 @@ async function novaKontrola() {
   }
 }
 
-tlacitkoDomu.addEventListener('click', novaKontrola);
+tlacitkoDomu.addEventListener('click', () => {
+  if (vyhledavac) { vyhledavac = false; vykresli(); }  // z vyhledávače zpět na úvod
+  else novaKontrola();
+});
 
 // ---------- Spuštění ----------
 

@@ -289,3 +289,32 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 #dialog-text { font-size: 1.2rem; font-weight: 700; margin-top: 0; }
 .dialog-tlacitka { display: flex; gap: 0.75rem; }
 .dialog-tlacitka .tlacitko { margin: 0; }
+
+/* ===== Vyhledávač přestupků ===== */
+.hledat-pole {
+  width: 100%;
+  min-height: 3.6rem;
+  padding: 0.5rem 0.9rem;
+  margin-bottom: 1rem;
+  border: 2px solid var(--okraj);
+  border-radius: 0.8rem;
+  background: var(--karta);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.2rem;
+}
+.hledat-pole:focus { outline: none; border-color: var(--hlavni); }
+.prestupek {
+  background: var(--karta);
+  border: 2px solid var(--okraj);
+  border-radius: 1rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+.prestupek h2 { margin: 0 0 0.4rem; font-size: 1.2rem; }
+.prestupek p { margin: 0 0 0.8rem; }
+.prestupek .pozor { margin: 0.8rem 0 0; }
+.prestupek-radek { display: flex; flex-wrap: wrap; gap: 0 0.5rem; padding: 0.3rem 0; border-top: 1px dashed var(--okraj); }
+.prestupek-radek .stitek { min-width: 9.5rem; }
+.prestupek-prikaz { color: var(--uspech); font-weight: 700; font-size: 1.1rem; }
+.prestupek-nelze { color: var(--nebezpeci); font-weight: 700; }
