@@ -343,3 +343,20 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
 }
 .nova-verze ol { margin: 0.4rem 0 0.8rem; padding-left: 1.3rem; }
 .nova-verze .radek { margin-bottom: 0; }
+
+/* ===== Kde jsem? ===== */
+.poloha { margin-bottom: 0.9rem; }
+.poloha > .tlacitko { width: 100%; }
+.poloha-adresa {
+  padding: 0.8rem 1rem;
+  margin-bottom: 0.6rem;
+  background: var(--karta);
+  border: 1px solid var(--okraj);
+  border-radius: 0.8rem;
+  line-height: 1.45;
+}
+.poloha-adresa strong { font-size: 1.15rem; }
+.poloha-gps { margin-top: 0.4rem; font-size: 0.85rem; color: var(--text-tlumeny); }
+.poloha .radek { margin-bottom: 0.6rem; }
+.poloha a.tlacitko { text-decoration: none; display: flex; align-items: center; justify-content: center; }
+.poloha .radek .tlacitko { flex: 1; padding: 0.6rem 0.4rem; min-height: 0; font-size: 0.95rem; }

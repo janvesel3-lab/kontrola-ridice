@@ -314,6 +314,121 @@ function otevriVyhledavac() {
   vykresli();
 }
 
+// ---------- Kde jsem? (místo spáchání přestupku) ----------
+// Telefon zjistí GPS souřadnice a služba OpenStreetMap (Nominatim) z nich udělá
+// adresu: ulice + číslo popisné, obec, okres; mimo obec číslo silnice a nejbližší obec.
+// Potřebuje zapnutou polohu v telefonu a internet. Souřadnice se posílají jen do
+// OpenStreetMap, nikam se neukládají.
+
+let poloha = null; // { stav: 'hledam' | 'hotovo' | 'chyba', ... }
+
+const TRIDA_SILNICE = { motorway: 'D', trunk: 'I/', primary: 'I/', secondary: 'II/', tertiary: 'III/' };
+
+function formatSouradnice(lat, lon) {
+  return `${lat.toFixed(5)}N, ${lon.toFixed(5)}E`;
+}
+
+function slozAdresu(data) {
+  const a = data.address || {};
+  const obec = a.city || a.town || a.village || a.municipality || a.hamlet || '';
+  const castObce = a.suburb || a.quarter || a.neighbourhood || a.village || a.hamlet || '';
+  const ulice = a.road || a.pedestrian || a.square || a.footway || a.path || '';
+  let radky = [];
+  if (/^\d+$/.test(ulice)) {
+    // silnice bez jména (mimo obec) – číslo silnice
+    const trida = data.category === 'highway' ? TRIDA_SILNICE[data.type] : '';
+    radky.push(`silnice ${trida || 'č. '}${ulice}` + (a.house_number ? ` (u č. p. ${a.house_number})` : ''));
+    const blizko = a.village || a.hamlet || a.town || a.city || '';
+    if (blizko) radky.push(`u obce ${blizko}` + (obec && obec !== blizko ? ` (obec ${obec})` : ''));
+  } else {
+    radky.push(ulice ? [ulice, a.house_number].filter(Boolean).join(' ')
+      : a.house_number ? 'č. p. ' + a.house_number : '(ulice nezjištěna)');
+    const mesto = [obec, castObce && castObce !== obec ? castObce : ''].filter(Boolean).join(' – ');
+    if (mesto) radky.push(mesto);
+  }
+  const okres = [a.county || a.district, a.region].filter(Boolean).join(', ');
+  if (okres) radky.push(okres);
+  return radky;
+}
+
+function zjistiPolohu() {
+  if (!navigator.geolocation) {
+    poloha = { stav: 'chyba', text: 'Tento prohlížeč neumí zjistit polohu.' };
+    obnovPolohu();
+    return;
+  }
+  poloha = { stav: 'hledam' };
+  obnovPolohu();
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const { latitude: lat, longitude: lon, accuracy } = pos.coords;
+    const nova = { stav: 'hotovo', lat, lon, presnost: Math.round(accuracy), radky: null };
+    try {
+      const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1' +
+        `&accept-language=cs&lat=${lat}&lon=${lon}`;
+      const odpoved = await fetch(url);
+      if (!odpoved.ok) throw new Error(odpoved.status);
+      nova.radky = slozAdresu(await odpoved.json());
+    } catch (e) {
+      nova.radky = ['Adresu se nepodařilo zjistit (chybí internet?). Souřadnice GPS jsou níže.'];
+      nova.bezAdresy = true;
+    }
+    nova.cas = new Date().toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+    poloha = nova;
+    obnovPolohu();
+  }, (chyba) => {
+    const duvod = chyba.code === 1
+      ? 'Aplikace nemá povolený přístup k poloze. Povolte ho v nastavení telefonu (Safari / Chrome → Poloha) a zkuste znovu.'
+      : chyba.code === 3 ? 'Poloha se nenašla včas. Zkuste to znovu, ideálně venku.'
+      : 'Polohu se nepodařilo zjistit. Zkontrolujte, že máte zapnutou polohu (GPS).';
+    poloha = { stav: 'chyba', text: duvod };
+    obnovPolohu();
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+
+// Překreslí jen rámeček s polohou (aby se neschovala klávesnice ani nesmazal hledaný text).
+function obnovPolohu() {
+  const stary = document.getElementById('poloha');
+  if (stary) stary.replaceWith(vykresliPolohu());
+}
+
+function vykresliPolohu() {
+  const box = prvek('div', 'poloha');
+  box.id = 'poloha';
+  if (!poloha) {
+    box.append(tlacitko('📍 Kde jsem? (místo přestupku)', 'tlacitko-vedlejsi', zjistiPolohu));
+    return box;
+  }
+  if (poloha.stav === 'hledam') {
+    box.append(prvek('p', 'info', '📍 Zjišťuji polohu…'));
+    return box;
+  }
+  if (poloha.stav === 'chyba') {
+    box.append(prvek('p', 'pozor', poloha.text));
+  } else {
+    const adresa = prvek('div', 'poloha-adresa');
+    poloha.radky.forEach((r, i) => adresa.append(prvek(i === 0 ? 'strong' : 'div', '', r)));
+    const gps = `GPS: ${formatSouradnice(poloha.lat, poloha.lon)} (přesnost ± ${poloha.presnost} m, ${poloha.cas})`;
+    adresa.append(prvek('div', 'poloha-gps', gps));
+    box.append(adresa);
+    const text = (poloha.bezAdresy ? [] : poloha.radky).concat(gps).join(', ');
+    const radek = prvek('div', 'radek');
+    const kopie = tlacitko('Kopírovat', 'tlacitko-vedlejsi', async () => {
+      try { await navigator.clipboard.writeText(text); kopie.textContent = '✓ Zkopírováno'; }
+      catch (e) { kopie.textContent = 'Nelze kopírovat'; }
+    });
+    const mapa = prvek('a', 'tlacitko tlacitko-vedlejsi', 'Otevřít v Mapy.com');
+    mapa.href = `https://mapy.com/cs/zakladni?source=coor&id=${poloha.lon}%2C${poloha.lat}&x=${poloha.lon}&y=${poloha.lat}&z=18`;
+    mapa.target = '_blank';
+    mapa.rel = 'noopener';
+    radek.append(kopie, mapa, tlacitko('↻ Znovu', 'tlacitko-vedlejsi', zjistiPolohu));
+    box.append(radek);
+    if (poloha.presnost > 100) box.append(prvek('p', 'info', 'Poloha je nepřesná – ověřte ji v mapě.'));
+    box.append(prvek('p', 'info', 'Adresa: © přispěvatelé OpenStreetMap. Vždy zkontrolujte podle skutečnosti.'));
+  }
+  if (poloha.stav === 'chyba') box.append(tlacitko('📍 Zkusit znovu', 'tlacitko-vedlejsi', zjistiPolohu));
+  return box;
+}
+
 function vykresliVyhledavac() {
   nadpis.textContent = 'Vyhledat přestupek';
   tlacitkoDomu.hidden = false;
@@ -337,7 +452,7 @@ function vykresliVyhledavac() {
     hledanyText = pole.value;
     vykresliVysledky(vysledky);
   });
-  obsah.append(pole, vysledky);
+  obsah.append(vykresliPolohu(), pole, vysledky);
   vykresliVysledky(vysledky);
   pole.focus();
 }
