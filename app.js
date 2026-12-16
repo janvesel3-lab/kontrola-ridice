@@ -315,40 +315,120 @@ function otevriVyhledavac() {
 }
 
 // ---------- Kde jsem? (místo spáchání přestupku) ----------
-// Telefon zjistí GPS souřadnice a služba OpenStreetMap (Nominatim) z nich udělá
-// adresu: ulice + číslo popisné, obec, okres; mimo obec číslo silnice a nejbližší obec.
-// Potřebuje zapnutou polohu v telefonu a internet. Souřadnice se posílají jen do
-// OpenStreetMap, nikam se neukládají.
+// Telefon zjistí GPS souřadnice a z nich se zjistí místo ze dvou zdrojů:
+//  1. RÚIAN (státní registr adres, ČÚZK) – nejbližší adresa, obec, katastrální území, okres,
+//  2. OpenStreetMap (Nominatim) – číslo silnice a název ulice, na které člověk stojí.
+// Část obce se z OpenStreetMap záměrně NEbere – u menších měst tam bývá špatně.
+// Potřebuje zapnutou polohu v telefonu a internet. Souřadnice se posílají jen těmto
+// dvěma službám a aplikace je nikam neukládá.
 
 let poloha = null; // { stav: 'hledam' | 'hotovo' | 'chyba', ... }
 
-const TRIDA_SILNICE = { motorway: 'D', trunk: 'I/', primary: 'I/', secondary: 'II/', tertiary: 'III/' };
+const RUIAN = 'https://ags.cuzk.gov.cz/arcgis/rest/services/RUIAN/MapServer';
+const ADRESA_DO_METRU = 150; // dál už se adresa neukazuje
 
 function formatSouradnice(lat, lon) {
   return `${lat.toFixed(5)}N, ${lon.toFixed(5)}E`;
 }
 
-function slozAdresu(data) {
-  const a = data.address || {};
-  const obec = a.city || a.town || a.village || a.municipality || a.hamlet || '';
-  const castObce = a.suburb || a.quarter || a.neighbourhood || a.village || a.hamlet || '';
-  const ulice = a.road || a.pedestrian || a.square || a.footway || a.path || '';
-  let radky = [];
-  if (/^\d+$/.test(ulice)) {
-    // silnice bez jména (mimo obec) – číslo silnice
-    const trida = data.category === 'highway' ? TRIDA_SILNICE[data.type] : '';
-    radky.push(`silnice ${trida || 'č. '}${ulice}` + (a.house_number ? ` (u č. p. ${a.house_number})` : ''));
-    const blizko = a.village || a.hamlet || a.town || a.city || '';
-    if (blizko) radky.push(`u obce ${blizko}` + (obec && obec !== blizko ? ` (obec ${obec})` : ''));
-  } else {
-    radky.push(ulice ? [ulice, a.house_number].filter(Boolean).join(' ')
-      : a.house_number ? 'č. p. ' + a.house_number : '(ulice nezjištěna)');
-    const mesto = [obec, castObce && castObce !== obec ? castObce : ''].filter(Boolean).join(' – ');
-    if (mesto) radky.push(mesto);
+// Vzdálenost dvou blízkých bodů v metrech
+function vzdalenostMetru(lat1, lon1, lat2, lon2) {
+  const x = (lon2 - lon1) * Math.cos(lat1 * Math.PI / 180);
+  return Math.hypot(x, lat2 - lat1) * 111320;
+}
+
+async function stahniJson(url) {
+  const hlidac = new AbortController();
+  const cas = setTimeout(() => hlidac.abort(), 12000);
+  try {
+    const odpoved = await fetch(url, { signal: hlidac.signal });
+    if (!odpoved.ok) throw new Error('HTTP ' + odpoved.status);
+    const json = await odpoved.json();
+    if (json.error) throw new Error(json.error.message || 'chyba služby');
+    return json;
+  } finally {
+    clearTimeout(cas);
   }
-  const okres = [a.county || a.district, a.region].filter(Boolean).join(', ');
-  if (okres) radky.push(okres);
+}
+
+// Nejbližší adresa z RÚIAN → { ulice, obec, metru }, nebo null
+async function najdiAdresu(lat, lon) {
+  const json = await stahniJson(`${RUIAN}/1/query?geometry=${lon},${lat}&geometryType=esriGeometryPoint` +
+    `&inSR=4326&outSR=4326&spatialRel=esriSpatialRelIntersects&distance=${ADRESA_DO_METRU}&units=esriSRUnit_Meter` +
+    '&outFields=adresa&returnGeometry=true&f=json');
+  let nejblizsi = null;
+  for (const f of json.features || []) {
+    if (!f.geometry || !f.attributes.adresa) continue;
+    const metru = vzdalenostMetru(lat, lon, f.geometry.y, f.geometry.x);
+    if (!nejblizsi || metru < nejblizsi.metru) nejblizsi = { text: f.attributes.adresa, metru };
+  }
+  if (!nejblizsi) return null;
+  // "Šubertovo nám. 53, 51801 Dobruška" → "Šubertovo nám. 53" + "518 01 Dobruška"
+  const casti = nejblizsi.text.split(', ');
+  return {
+    ulice: casti[0],
+    obec: casti.slice(1).join(', ').replace(/(\d{3})(\d{2}) /, '$1 $2 '),
+    metru: Math.round(nejblizsi.metru),
+  };
+}
+
+// Obec, katastrální území a okres, ve kterých bod leží → { Obec, KatastralniUzemi, Okres }
+async function najdiUzemi(lat, lon) {
+  const json = await stahniJson(`${RUIAN}/identify?geometry=${lon},${lat}&geometryType=esriGeometryPoint&sr=4326` +
+    `&layers=all:7,12,15&tolerance=0&mapExtent=${lon - 0.01},${lat - 0.01},${lon + 0.01},${lat + 0.01}` +
+    '&imageDisplay=400,400,96&returnGeometry=false&f=json');
+  const uzemi = {};
+  for (const v of json.results || []) uzemi[v.layerName] = v.value;
+  return uzemi;
+}
+
+// Silnice nebo ulice z OpenStreetMap → např. "34735", "D1", "Podzámčí", nebo ''
+async function najdiSilnici(lat, lon) {
+  const json = await stahniJson('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17' +
+    `&addressdetails=1&accept-language=cs&lat=${lat}&lon=${lon}`);
+  const a = json.address || {};
+  return a.road || a.pedestrian || a.square || '';
+}
+
+// "34735" → "silnice III/34735" (1–2 číslice = I. třída, 3 = II. třída, více = III. třída)
+function nazevSilnice(nazev) {
+  if (/^D\s?\d+$/.test(nazev)) return 'dálnice ' + nazev;
+  if (!/^\d+[A-Z]?$/.test(nazev)) return '';
+  const cislic = nazev.replace(/\D/g, '').length;
+  const trida = nazev[0] === '0' || cislic > 3 ? 'III' : cislic === 3 ? 'II' : 'I';
+  return `silnice ${trida}/${nazev}`;
+}
+
+function stejnaUlice(ulice, adresa) {
+  const uprav = (t) => bezDiakritiky(t).replace(/namesti|nam\./g, 'nam').replace(/[^a-z0-9]/g, '');
+  return uprav(adresa).startsWith(uprav(ulice));
+}
+
+// Složí řádky, které se ukážou (první je tučně)
+function slozMisto(adresa, uzemi, silnice) {
+  const radky = [];
+  const cislo = nazevSilnice(silnice);
+  const obec = uzemi.Obec || '';
+  const katastr = uzemi.KatastralniUzemi || '';
+  const vObci = adresa && adresa.metru <= ADRESA_DO_METRU;
+  const daleko = vObci && adresa.metru > 30 ? ` (asi ${adresa.metru} m)` : '';
+  if (cislo || !vObci) {
+    if (cislo || silnice) radky.push(cislo || silnice);
+    if (obec) radky.push(`obec ${obec}` + (katastr && katastr !== obec ? `, k. ú. ${katastr}` : ''));
+    if (vObci) radky.push(`nejbližší adresa: ${adresa.ulice}, ${adresa.obec}${daleko}`);
+  } else {
+    radky.push(adresa.ulice + daleko, adresa.obec);
+    if (silnice && !stejnaUlice(silnice, adresa.ulice)) radky.push(`nejbližší ulice: ${silnice}`);
+  }
+  if (uzemi.Okres) radky.push('okres ' + uzemi.Okres);
   return radky;
+}
+
+async function zjistiMisto(lat, lon) {
+  const [adresa, uzemi, silnice] = (await Promise.allSettled([
+    najdiAdresu(lat, lon), najdiUzemi(lat, lon), najdiSilnici(lat, lon),
+  ])).map((v) => (v.status === 'fulfilled' ? v.value : null));
+  return slozMisto(adresa, uzemi || {}, silnice || '');
 }
 
 function zjistiPolohu() {
@@ -363,11 +443,8 @@ function zjistiPolohu() {
     const { latitude: lat, longitude: lon, accuracy } = pos.coords;
     const nova = { stav: 'hotovo', lat, lon, presnost: Math.round(accuracy), radky: null };
     try {
-      const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1' +
-        `&accept-language=cs&lat=${lat}&lon=${lon}`;
-      const odpoved = await fetch(url);
-      if (!odpoved.ok) throw new Error(odpoved.status);
-      nova.radky = slozAdresu(await odpoved.json());
+      nova.radky = await zjistiMisto(lat, lon);
+      if (!nova.radky.length) throw new Error('nic nenalezeno');
     } catch (e) {
       nova.radky = ['Adresu se nepodařilo zjistit (chybí internet?). Souřadnice GPS jsou níže.'];
       nova.bezAdresy = true;
@@ -423,7 +500,7 @@ function vykresliPolohu() {
     radek.append(kopie, mapa, tlacitko('↻ Znovu', 'tlacitko-vedlejsi', zjistiPolohu));
     box.append(radek);
     if (poloha.presnost > 100) box.append(prvek('p', 'info', 'Poloha je nepřesná – ověřte ji v mapě.'));
-    box.append(prvek('p', 'info', 'Adresa: © přispěvatelé OpenStreetMap. Vždy zkontrolujte podle skutečnosti.'));
+    box.append(prvek('p', 'info', 'Zdroj: ČÚZK – RÚIAN, © přispěvatelé OpenStreetMap. Vždy zkontrolujte podle skutečnosti.'));
   }
   if (poloha.stav === 'chyba') box.append(tlacitko('📍 Zkusit znovu', 'tlacitko-vedlejsi', zjistiPolohu));
   return box;
@@ -473,8 +550,14 @@ function vykresliVysledky(misto) {
   misto.append(prvek('p', 'info', 'Nalezeno: ' + nalezene.length));
   for (const p of nalezene) misto.append(kartaPrestupku(p));
   misto.append(prvek('p', 'pravni',
+    'Body se zapisují jen řidiči motorového vozidla (příloha k zák. č. 361/2000 Sb.). ' +
     'Způsobil-li přestupek dopravní nehodu, horní hranice pokuty ve správním řízení se zdvojnásobuje (§ 125c odst. 8). ' +
     'Přestupek, za který se ukládá zákaz činnosti, nelze projednat příkazem na místě (§ 125e odst. 2).'));
+}
+
+// 0 bodů, 2 body, 4 body, 6 bodů
+function formatBody(n) {
+  return n + (n === 1 ? " bod" : n >= 2 && n <= 4 ? " body" : " bodů");
 }
 
 function kartaPrestupku(p) {
@@ -511,6 +594,8 @@ function kartaPrestupku(p) {
   else radek('Příkaz na místě:', 'NELZE – oznámit správnímu orgánu', 'prestupek-nelze');
   radek('Správní řízení:', s.pokuta || '?');
   if (s.zakaz) radek('Zákaz činnosti:', s.zakaz);
+  const body = p.body ?? s.body;  // body podle přílohy zákona; u nedopravních přestupků se řádek neukáže
+  if (body !== undefined) radek('Body:', typeof body === 'number' ? formatBody(body) : body);
   if (s.domluva) radek('Domluva:', 'lze vyřešit domluvou (§ 125e odst. 2)');
   if (p.poznamka) karta.append(prvek('p', 'pozor', p.poznamka));
   return karta;
